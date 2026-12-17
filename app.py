@@ -191,7 +191,8 @@ with aba3:
                 salvar_veiculos(lista_veiculos)
                 st.success(f"Veículo '{veiculo_remover}' removido!")
                 st.rerun()
-st.write("📋 Veículos ativos: " + ", ".join(lista_veiculos))
+st.write("📋 Veículos ativos: " + ",".join(lista_veiculos))
+
 with aba4:
 st.subheader("🗑️ Apagar Registro Específico")
 if not df.empty:
