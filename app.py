@@ -207,7 +207,6 @@ with aba3:
             if novo_veiculo.strip() == "":
                 st.error("Digite um nome válido!")
             elif novo_veiculo.strip() in lista_veiculos:
-Use o código com cuidado.
 st.error("Este veículo já existe na lista!")
 else:
 lista_veiculos.append(novo_veiculo.strip())
