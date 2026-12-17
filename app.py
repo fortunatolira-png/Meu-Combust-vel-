@@ -7,27 +7,27 @@ st.set_page_config(page_title="Controle de Combustível Pro", page_icon="⛽", l
 st.title("⛽ Controle de Combustível")
 
 conn = st.connection("gsheets", type=GSheetsConnection)
-COLUNAS_DADOS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Custo_Total", "Tanque_Cheio", "KM_Rodado", "Consumo_KML"]
+COLS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Custo_Total", "Tanque_Cheio", "KM_Rodado", "Consumo_KML"]
 
 def carregar_dados():
     try:
         df = conn.read(worksheet="Abastecimentos", ttl=0)
         if df.empty or len(df.columns) == 0:
-            return pd.DataFrame(columns=COLUNAS_DADOS)
-        for col in COLUNAS_DADOS:
+            return pd.DataFrame(columns=COLS)
+        for col in COLS:
             if col not in df.columns:
                 df[col] = 0
         df = df.dropna(subset=['Data', 'Carro'])
         df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
         df = df.dropna(subset=['Data'])
-        for c_int in ['Odometro', 'KM_Rodado']:
-            df[c_int] = pd.to_numeric(df[c_int], errors='coerce').fillna(0).astype(int)
-        for c_flt in ['Litros', 'Preco_Litro', 'Custo_Total', 'Consumo_KML']:
-            df[c_flt] = pd.to_numeric(df[c_flt], errors='coerce').fillna(0.0)
+        for c in ['Odometro', 'KM_Rodado']:
+            df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0).astype(int)
+        for c in ['Litros', 'Preco_Litro', 'Custo_Total', 'Consumo_KML']:
+            df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0.0)
         df['Tanque_Cheio'] = df['Tanque_Cheio'].apply(lambda x: str(x).lower() in ['true', '1', 'sim', 'verdadeiro'])
         return df.sort_values(by=['Data', 'Odometro']).reset_index(drop=True)
     except Exception:
-        return pd.DataFrame(columns=COLUNAS_DADOS)
+        return pd.DataFrame(columns=COLS)
 
 def carregar_veiculos():
     try:
@@ -42,13 +42,13 @@ def carregar_veiculos():
 
 def salvar_dados(df_salvar):
     try:
-        df_export = df_salvar.copy()
-        df_export['Data'] = df_export['Data'].astype(str)
-        conn.update(worksheet="Abastecimentos", data=df_export)
+        df_exp = df_salvar.copy()
+        df_exp['Data'] = df_exp['Data'].astype(str)
+        conn.update(worksheet="Abastecimentos", data=df_exp)
         st.cache_data.clear()
         return True
     except Exception as e:
-        st.error(f"Erro ao salvar na planilha: {e}")
+        st.error(f"Erro ao salvar: {e}")
         return False
 
 def salvar_veiculos(lista_veiculos):
@@ -60,150 +60,140 @@ def salvar_veiculos(lista_veiculos):
 
 df = carregar_dados()
 lista_veiculos = carregar_veiculos()
-
 aba_novo, aba1, aba2, aba3, aba4 = st.tabs(["📝 Abastecer", "📊 Relatórios", "📅 Histórico", "🚗 Veículos", "🗑️ Apagar"])
 
 with aba_novo:
     st.subheader("📝 Registrar Novo Abastecimento")
     col_a, col_b = st.columns(2)
     with col_a:
-        carro_selecionado = st.selectbox("Veículo", lista_veiculos)
+        carro_sel = st.selectbox("Veículo", lista_veiculos)
         data = st.date_input("Data", datetime.now(), format="DD/MM/YYYY")
     with col_b:
-        combustivel = st.selectbox("Combustível", ["Gasolina", "Etanol", "Diesel"])
-        ultimo_km = int(df[df['Carro'] == carro_selecionado]['Odometro'].max()) if (not df.empty and not df[df['Carro'] == carro_selecionado].empty) else 0
-        odometro = st.number_input(f"Odômetro Atual (Último: {ultimo_km} km)", min_value=0, value=ultimo_km, step=1)
-
+        comb = st.selectbox("Combustível", ["Gasolina", "Etanol", "Diesel"])
+        ult_km = int(df[df['Carro'] == carro_sel]['Odometro'].max()) if (not df.empty and not df[df['Carro'] == carro_sel].empty) else 0
+        odometro = st.number_input(f"Odômetro Atual (Último: {ult_km} km)", min_value=0, value=ult_km, step=1)
     col_c, col_d = st.columns(2)
-    with col_c:
-        preco_litro = st.number_input("Preço por Litro (R$)", min_value=0.0, step=0.01, format="%.2f")
-    with col_d:
-        custo = st.number_input("Valor Total Pago (R$)", min_value=0.0, step=1.0, format="%.2f")
-
+    preco_litro = col_c.number_input("Preço por Litro (R$)", min_value=0.0, step=0.01, format="%.2f")
+    custo = col_d.number_input("Valor Total Pago (R$)", min_value=0.0, step=1.0, format="%.2f")
     tanque_cheio = st.checkbox("✅ Completou o Tanque? (Tanque Cheio)", value=True)
-    litros_calculados = custo / preco_litro if preco_litro > 0 else 0.0
-    st.info(f"⛽ Quantidade abastecida: **{litros_calculados:.2f} Litros**")
-
+    litros_calc = custo / preco_litro if preco_litro > 0 else 0.0
+    st.info(f"⛽ Quantidade abastecida: **{litros_calc:.2f} Litros**")
     if st.button("💾 Salvar na Planilha Google", type="primary", use_container_width=True):
         if preco_litro <= 0 or custo <= 0 or odometro <= 0:
-            st.error("⚠️ Preencha Odômetro, Preço por Litro e Valor Pago com valores maiores que zero!")
-        elif ultimo_km > 0 and odometro <= ultimo_km:
-            st.error(f"⚠️ O odômetro ({odometro} km) precisa ser maior que o anterior ({ultimo_km} km)!")
+            st.error("⚠️ Preencha Odômetro, Preço e Valor Pago corretamente!")
+        elif ult_km > 0 and odometro <= ult_km:
+            st.error(f"⚠️ O odômetro ({odometro} km) deve ser maior que o anterior ({ult_km} km)!")
         else:
             km_rodado, consumo = 0, 0.0
             if not df.empty:
-                df_carro = df[df['Carro'] == carro_selecionado].reset_index(drop=True)
-                if not df_carro.empty:
-                    ultimo_odometro_geral = df_carro['Odometro'].max()
-                    if odometro > ultimo_odometro_geral:
-                        km_rodado = odometro - ultimo_odometro_geral
-                    df_tanque_cheio = df_carro[df_carro['Tanque_Cheio'] == True]
-                    if not df_tanque_cheio.empty and tanque_cheio:
-                        idx_ultimo_cheio = df_tanque_cheio.index[-1]
-                        odometro_ultimo_cheio = df_carro.loc[idx_ultimo_cheio, 'Odometro']
-                        litros_totais_trecho = df_carro.loc[idx_ultimo_cheio + 1 :, 'Litros'].sum() + litros_calculados
-                        km_trecho = odometro - odometro_ultimo_cheio
-                        if litros_totais_trecho > 0 and km_trecho > 0:
-                            consumo = km_trecho / litros_totais_trecho
-            novo_registro = pd.DataFrame([{"Data": str(data), "Carro": carro_selecionado, "Combustivel": combustivel, "Odometro": odometro, "Litros": round(litros_calculados, 2), "Preco_Litro": round(preco_litro, 2), "Custo_Total": round(custo, 2), "Tanque_Cheio": tanque_cheio, "KM_Rodado": km_rodado, "Consumo_KML": round(consumo, 2)}])
-            if salvar_dados(pd.concat([df, novo_registro], ignore_index=True)):
-                st.success(f"✅ Abastecimento do **{carro_selecionado}** salvo no Google Sheets!")
+                df_c = df[df['Carro'] == carro_sel].reset_index(drop=True)
+                if not df_c.empty:
+                    if odometro > df_c['Odometro'].max():
+                        km_rodado = odometro - df_c['Odometro'].max()
+                    df_tc = df_c[df_c['Tanque_Cheio'] == True]
+                    if not df_tc.empty and tanque_cheio:
+                        idx_ult = df_tc.index[-1]
+                        litros_tot = df_c.loc[idx_ult + 1 :, 'Litros'].sum() + litros_calc
+                        km_trecho = odometro - df_c.loc[idx_ult, 'Odometro']
+                        if litros_tot > 0 and km_trecho > 0:
+                            consumo = km_trecho / litros_tot
+            novo = pd.DataFrame([{"Data": str(data), "Carro": carro_sel, "Combustivel": comb, "Odometro": odometro, "Litros": round(litros_calc, 2), "Preco_Litro": round(preco_litro, 2), "Custo_Total": round(custo, 2), "Tanque_Cheio": tanque_cheio, "KM_Rodado": km_rodado, "Consumo_KML": round(consumo, 2)}])
+            if salvar_dados(pd.concat([df, novo], ignore_index=True)):
+                st.success(f"✅ Abastecimento do **{carro_sel}** salvo!")
                 st.rerun()
 
 with aba1:
     st.subheader("📊 Painel de Desempenho")
-    carro_filtro = st.selectbox("Selecione o veículo:", lista_veiculos, key="filtro_painel")
-    df_filtrado = df[df['Carro'] == carro_filtro].copy() if not df.empty else pd.DataFrame()
-    if not df_filtrado.empty:
-        total_gasto = df_filtrado['Custo_Total'].sum()
-        total_litros = df_filtrado['Litros'].sum()
-        total_km = int(df_filtrado['KM_Rodado'].sum())
-        custo_por_km = (total_gasto / total_km) if total_km > 0 else 0.0
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("Total Gasto", f"R$ {total_gasto:,.2f}")
-        col2.metric("KM Rodados", f"{total_km:,} km".replace(",", "."))
-        col3.metric("Total Litros", f"{total_litros:,.1f} L")
-        col4.metric("Custo por KM", f"R$ {custo_por_km:.2f}/km")
+    carro_f = st.selectbox("Selecione o veículo:", lista_veiculos, key="filtro_painel")
+    df_f = df[df['Carro'] == carro_f].copy() if not df.empty else pd.DataFrame()
+    if not df_f.empty:
+        tot_gasto, tot_litros, tot_km = df_f['Custo_Total'].sum(), df_f['Litros'].sum(), int(df_f['KM_Rodado'].sum())
+        custo_km = (tot_gasto / tot_km) if tot_km > 0 else 0.0
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Total Gasto", f"R$ {tot_gasto:,.2f}")
+        c2.metric("KM Rodados", f"{tot_km:,} km".replace(",", "."))
+        c3.metric("Total Litros", f"{tot_litros:,.1f} L")
+        c4.metric("Custo por KM", f"R$ {custo_km:.2f}/km")
         st.divider()
-        col_g1, col_g2 = st.columns(2)
-        with col_g1:
+        g1, g2 = st.columns(2)
+        with g1:
             st.markdown("#### ⛽ Média de Consumo (km/L)")
-            df_valid = df_filtrado[df_filtrado['Consumo_KML'] > 0]
-            if not df_valid.empty:
-                medias = df_valid.groupby('Combustivel')['Consumo_KML'].mean()
+            df_vld = df_f[df_f['Consumo_KML'] > 0]
+            if not df_vld.empty:
+                medias = df_vld.groupby('Combustivel')['Consumo_KML'].mean()
                 st.bar_chart(medias)
-                for comb, med in medias.items():
-                    st.write(f"• **{comb}:** {med:.2f} km/L")
+                for cb, md in medias.items():
+                    st.write(f"• **{cb}:** {md:.2f} km/L")
             else:
                 st.info("A média aparecerá após o **2º tanque cheio**.")
-        with col_g2:
+        with g2:
             st.markdown("#### 📅 Gastos por Mês (R$)")
-            df_filtrado['Mes_Ano'] = df_filtrado['Data'].dt.strftime('%Y-%m')
-            st.bar_chart(df_filtrado.groupby('Mes_Ano')['Custo_Total'].sum())
+            df_f['Mes_Ano'] = df_f['Data'].dt.strftime('%Y-%m')
+            st.bar_chart(df_f.groupby('Mes_Ano')['Custo_Total'].sum())
     else:
-        st.info(f"Nenhum dado cadastrado para **{carro_filtro}** ainda.")
+        st.info(f"Nenhum dado cadastrado para **{carro_f}** ainda.")
     st.divider()
     with st.expander("🧮 Calculadora Rápida: Etanol ou Gasolina?"):
-        c_eta, c_gas = st.columns(2)
-        p_eta = c_eta.number_input("Preço do Etanol (R$)", min_value=0.0, step=0.01, format="%.2f", key="calc_eta")
-        p_gas = c_gas.number_input("Preço da Gasolina (R$)", min_value=0.0, step=0.01, format="%.2f", key="calc_gas")
-        if p_eta > 0 and p_gas > 0:
-            relacao = p_eta / p_gas
-            if relacao <= 0.70:
-                st.success(f"✅ **Abasteça com ETANOL!** (Relação: {relacao*100:.0f}% — abaixo de 70%)")
+        ce, cg = st.columns(2)
+        pe = ce.number_input("Preço do Etanol (R$)", min_value=0.0, step=0.01, format="%.2f", key="calc_eta")
+        pg = cg.number_input("Preço da Gasolina (R$)", min_value=0.0, step=0.01, format="%.2f", key="calc_gas")
+        if pe > 0 and pg > 0:
+            rel = pe / pg
+            if rel <= 0.70:
+                st.success(f"✅ **Abasteça com ETANOL!** (Relação: {rel*100:.0f}% — abaixo de 70%)")
             else:
-                st.warning(f"⛽ **Abasteça com GASOLINA!** (Relação: {relacao*100:.0f}% — acima de 70%)")
+                st.warning(f"⛽ **Abasteça com GASOLINA!** (Relação: {rel*100:.0f}% — acima de 70%)")
 
 with aba2:
     st.subheader("📅 Histórico Completo")
-    carro_hist_filtro = st.selectbox("Filtrar por veículo:", ["Todos"] + lista_veiculos)
+    hist_f = st.selectbox("Filtrar por veículo:", ["Todos"] + lista_veiculos)
     if not df.empty:
-        df_exibicao = df.copy()
-        df_exibicao['Data'] = df_exibicao['Data'].dt.strftime('%d/%m/%Y')
-        df_exibicao['Tanque_Cheio'] = df_exibicao['Tanque_Cheio'].apply(lambda x: "Sim" if x else "Não")
-        if carro_hist_filtro != "Todos":
-            df_exibicao = df_exibicao[df_exibicao['Carro'] == carro_hist_filtro]
-        st.dataframe(df_exibicao[["Data", "Carro", "Combustivel", "Odometro", "Preco_Litro", "Custo_Total", "Litros", "Tanque_Cheio", "KM_Rodado", "Consumo_KML"]], use_container_width=True, hide_index=True)
+        df_ex = df.copy()
+        df_ex['Data'] = df_ex['Data'].dt.strftime('%d/%m/%Y')
+        df_ex['Tanque_Cheio'] = df_ex['Tanque_Cheio'].apply(lambda x: "Sim" if x else "Não")
+        if hist_f != "Todos":
+            df_ex = df_ex[df_ex['Carro'] == hist_f]
+        st.dataframe(df_ex[COLS], use_container_width=True, hide_index=True)
     else:
         st.info("Nenhum abastecimento registrado.")
 
 with aba3:
     st.subheader("🚗 Meus Veículos")
-    col_v1, col_v2 = st.columns(2)
-    with col_v1:
-        novo_veiculo = st.text_input("Adicionar Novo Veículo (ex: Onix, Strada):")
+    v1, v2 = st.columns(2)
+    with v1:
+        novo_v = st.text_input("Adicionar Novo Veículo (ex: Onix, Strada):")
         if st.button("➕ Adicionar Veículo", use_container_width=True):
-            nome_limpo = novo_veiculo.strip()
-            if not nome_limpo:
+            nl = novo_v.strip()
+            if not nl:
                 st.error("Digite um nome válido!")
-            elif nome_limpo in lista_veiculos:
+            elif nl in lista_veiculos:
                 st.error("Este veículo já existe na lista!")
             else:
-                lista_veiculos.append(nome_limpo)
+                lista_veiculos.append(nl)
                 salvar_veiculos(lista_veiculos)
-                st.success(f"Veículo '{nome_limpo}' salvo na planilha!")
+                st.success(f"Veículo '{nl}' salvo!")
                 st.rerun()
-    with col_v2:
+    with v2:
         if len(lista_veiculos) > 1:
-            veiculo_remover = st.selectbox("Remover Veículo da Lista:", lista_veiculos)
+            v_rem = st.selectbox("Remover Veículo:", lista_veiculos)
             if st.button("🗑️ Remover Veículo", use_container_width=True):
-                lista_veiculos.remove(veiculo_remover)
+                lista_veiculos.remove(v_rem)
                 salvar_veiculos(lista_veiculos)
-                st.success(f"Veículo '{veiculo_remover}' removido!")
+                st.success(f"Veículo '{v_rem}' removido!")
                 st.rerun()
-st.write("📋 Veículos ativos: " + ",".join(lista_veiculos))
+    st.write("📋 **Veículos ativos:** " + ", ".join(lista_veiculos))
 
-   with aba4:
-       st.subheader("🗑️ Apagar Registro Específico")
-           if not df.empty:
-              df_exibicao_del = df.copy()
-              df_exibicao_del['Data'] = df_exibicao_del['Data'].dt.strftime('%d/%m/%Y')
-              opcoes = [f"ID {idx} | {row['Carro']} - {row['Data']} - {row['Odometro']}km - R$ {row['Custo_Total']:.2f}" for idx, row in df_exibicao_del.iterrows()]
-              registro_para_deletar = st.selectbox("Selecione o registro para apagar:", opcoes)
-if st.button("Apagar Registro Selecionado", type="primary"):
-idx_deletar = int(registro_para_deletar.split(" ")[1])
-if salvar_dados(df.drop(idx_deletar).reset_index(drop=True)):
-st.success("Registro apagado da planilha!")
-st.rerun()
-else:
-st.info("Nenhum registro para apagar.")
+with aba4:
+    st.subheader("🗑️ Apagar Registro Específico")
+    if not df.empty:
+        df_del = df.copy()
+        df_del['Data'] = df_del['Data'].dt.strftime('%d/%m/%Y')
+        opcoes = [f"ID {i} | {r['Carro']} - {r['Data']} - {r['Odometro']}km - R$ {r['Custo_Total']:.2f}" for i, r in df_del.iterrows()]
+        reg_del = st.selectbox("Selecione o registro:", opcoes)
+        if st.button("Apagar Registro Selecionado", type="primary"):
+            idx_del = int(reg_del.split(" ")[1])
+            if salvar_dados(df.drop(idx_del).reset_index(drop=True)):
+                st.success("Registro apagado!")
+                st.rerun()
+    else:
+        st.info("Nenhum registro para apagar.")
