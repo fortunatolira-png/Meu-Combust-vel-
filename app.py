@@ -193,13 +193,13 @@ with aba3:
                 st.rerun()
 st.write("📋 Veículos ativos: " + ",".join(lista_veiculos))
 
-with aba4:
-st.subheader("🗑️ Apagar Registro Específico")
-if not df.empty:
-df_exibicao_del = df.copy()
-df_exibicao_del['Data'] = df_exibicao_del['Data'].dt.strftime('%d/%m/%Y')
-opcoes = [f"ID {idx} | {row['Carro']} - {row['Data']} - {row['Odometro']}km - R$ {row['Custo_Total']:.2f}" for idx, row in df_exibicao_del.iterrows()]
-registro_para_deletar = st.selectbox("Selecione o registro para apagar:", opcoes)
+   with aba4:
+       st.subheader("🗑️ Apagar Registro Específico")
+           if not df.empty:
+              df_exibicao_del = df.copy()
+              df_exibicao_del['Data'] = df_exibicao_del['Data'].dt.strftime('%d/%m/%Y')
+              opcoes = [f"ID {idx} | {row['Carro']} - {row['Data']} - {row['Odometro']}km - R$ {row['Custo_Total']:.2f}" for idx, row in df_exibicao_del.iterrows()]
+              registro_para_deletar = st.selectbox("Selecione o registro para apagar:", opcoes)
 if st.button("Apagar Registro Selecionado", type="primary"):
 idx_deletar = int(registro_para_deletar.split(" ")[1])
 if salvar_dados(df.drop(idx_deletar).reset_index(drop=True)):
