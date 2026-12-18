@@ -105,11 +105,7 @@ with aba_novo:
                 if salvar_dados(pd.concat([df, novo], ignore_index=True)):
                     st.success(f"✅ Abastecimento do **{carro_sel}** salvo!")
                     st.rerun()
-Use o código com cuidado.
 
-Parte 2 (Cole logo abaixo da Parte 1):
-
-python
 with aba1:
     st.subheader("📊 Painel de Desempenho")
     if not lista_veiculos:
