@@ -29,10 +29,10 @@ def carregar_dados_planilha():
         if not registros:
             return pd.DataFrame(columns=COLS)
         df = pd.DataFrame(registros)
-        for col in COLS:
+               for col in COLS:
             if col not in df.columns:
                 df[col] = 0
-               df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
+        df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
         df = df.dropna(subset=['Data'])
         for c in ['Odometro', 'KM_Rodado']:
             df[c] = pd.to_numeric(df[c].astype(str).str.replace(',', '.', regex=False), errors='coerce').fillna(0).astype(int)
