@@ -39,10 +39,11 @@ def carregar_dados_planilha():
             df[c] = pd.to_numeric(df[c].astype(str).str.replace(',', '.', regex=False), errors='coerce').fillna(0).astype(int)
         for c in ['Litros', 'Preco_Litro', 'Custo_Total', 'Consumo_KML']:
             df[c] = pd.to_numeric(df[c].astype(str).str.replace(',', '.', regex=False), errors='coerce').fillna(0.0)
-        df['Tanque_Cheio'] = df['Tanque_Cheio'].apply(lambda x: str(x).lower() in ['true', '1', 'sim', 'verdadeiro'])
+        df['Tanque_Cheio'] = df['Tanque_Cheio'].apply(lambda x: str(x).strip().lower() in ['true', '1', 'sim', 'verdadeiro'])
         return df.sort_values(by=['Data', 'Odometro']).reset_index(drop=True)
     except Exception:
         return pd.DataFrame(columns=COLS)
+
 def carregar_veiculos_planilha():
     try:
         aba = planilha.worksheet("Veiculos")
@@ -56,6 +57,7 @@ def salvar_dados(df_salvar):
         aba = planilha.worksheet("Abastecimentos")
         df_exp = df_salvar.copy()
         df_exp['Data'] = pd.to_datetime(df_exp['Data']).dt.strftime('%Y-%m-%d')
+        df_exp['Tanque_Cheio'] = df_exp['Tanque_Cheio'].apply(lambda x: "Sim" if x in [True, "True", 1, "Sim", "VERDADEIRO"] else "Não")
         linhas = [COLS] + df_exp[COLS].values.tolist()
         aba.clear()
         aba.update(values=linhas, range_name="A1")
@@ -88,7 +90,7 @@ if not df.empty:
     df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
 lista_veiculos = st.session_state.veiculos_app
 
-aba_novo, aba1, aba2, aba3, aba4 = st.tabs(["📝 Abastecer", "📊 Relatórios", "📅 Histórico", "🚗 Veículos", "🗑️ Apagar"])
+aba_novo, aba1, aba2, aba3 = st.tabs(["📝 Abastecer", "📊 Relatórios", "📅 Histórico", "🚗 Veículos"])
 
 with aba_novo:
     st.subheader("📝 Registrar Novo Abastecimento")
@@ -188,6 +190,18 @@ with aba2:
         if hist_f != "Todos":
             df_ex = df_ex[df_ex['Carro'] == hist_f]
         st.dataframe(df_ex[COLS], use_container_width=True, hide_index=True)
+
+        st.divider()
+        st.markdown("#### 🗑️ Excluir Registro")
+        df_del = df.copy()
+        df_del['Data'] = df_del['Data'].dt.strftime('%d/%m/%Y')
+        opcoes = [f"ID {i} | {r['Carro']} - {r['Data']} - {r['Odometro']}km - R$ {r['Custo_Total']:.2f}" for i, r in df_del.iterrows()]
+        reg_del = st.selectbox("Escolha o lançamento para apagar:", opcoes, key="sel_del_hist")
+        if st.button("🗑️ Apagar Registro Selecionado", type="primary", use_container_width=True, key="btn_del_hist"):
+            idx_del = int(reg_del.split(" ")[1])
+            if salvar_dados(df.drop(idx_del).reset_index(drop=True)):
+                st.success("✅ Registro apagado!")
+                st.rerun()
     else:
         st.info("Nenhum abastecimento registrado.")
 
@@ -239,18 +253,3 @@ with aba3:
         st.info("📋 **Veículos cadastrados:** " + ", ".join(lista_veiculos))
     else:
         st.info("Nenhum veículo cadastrado ainda. Use o campo acima para adicionar.")
-
-with aba4:
-    st.subheader("🗑️ Apagar Registro Específico")
-    if not df.empty:
-        df_del = df.copy()
-        df_del['Data'] = df_del['Data'].dt.strftime('%d/%m/%Y')
-        opcoes = [f"ID {i} | {r['Carro']} - {r['Data']} - {r['Odometro']}km - R$ {r['Custo_Total']:.2f}" for i, r in df_del.iterrows()]
-        reg_del = st.selectbox("Selecione o registro:", opcoes)
-        if st.button("Apagar Registro Selecionado", type="primary"):
-            idx_del = int(reg_del.split(" ")[1])
-            if salvar_dados(df.drop(idx_del).reset_index(drop=True)):
-                st.success("Registro apagado!")
-                st.rerun()
-    else:
-        st.info("Nenhum registro para apagar.")
