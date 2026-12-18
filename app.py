@@ -108,7 +108,7 @@ with aba_novo:
         col_c, col_d = st.columns(2)
         preco_litro = col_c.number_input("Preço por Litro (R$)", min_value=0.0, step=0.01, format="%.2f")
         custo = col_d.number_input("Valor Total Pago (R$)", min_value=0.0, step=1.0, format="%.2f")
-        tanque_cheio = st.checkbox("✅ Completou o Tanque? (Tanque Cheio)", value=True)
+        tanque_cheio = st.toggle("Completou o Tanque? (Tanque Cheio)", value=True)
         litros_calc = custo / preco_litro if preco_litro > 0 else 0.0
         st.info(f"⛽ Quantidade abastecida: **{litros_calc:.2f} Litros**")
         if st.button("💾 Salvar na Planilha Google", type="primary", use_container_width=True):
