@@ -13,10 +13,8 @@ PLANILHA_ID = "1LbOu-IQ2tWwfc3uMdgyPhSLkPw8MpHUM18CNV0suh6M"
 def conectar_planilha():
     creds_dict = dict(st.secrets["connections"]["gsheets"])
     creds_dict.pop("spreadsheet", None)
-    scopes = [
-        "https://googleapis.com",
-        "https://googleapis.com"
-    ]
+    base = "https://googleapis.com"
+    scopes = [base + "spreadsheets", base + "drive"]
     creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
     gc = gspread.authorize(creds)
     return gc.open_by_key(PLANILHA_ID)
