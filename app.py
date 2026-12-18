@@ -32,12 +32,12 @@ def carregar_dados_planilha():
         for col in COLS:
             if col not in df.columns:
                 df[col] = 0
-        df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
+               df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
         df = df.dropna(subset=['Data'])
         for c in ['Odometro', 'KM_Rodado']:
-            df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0).astype(int)
+            df[c] = pd.to_numeric(df[c].astype(str).str.replace(',', '.', regex=False), errors='coerce').fillna(0).astype(int)
         for c in ['Litros', 'Preco_Litro', 'Custo_Total', 'Consumo_KML']:
-            df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0.0)
+            df[c] = pd.to_numeric(df[c].astype(str).str.replace(',', '.', regex=False), errors='coerce').fillna(0.0)
         df['Tanque_Cheio'] = df['Tanque_Cheio'].apply(lambda x: str(x).lower() in ['true', '1', 'sim', 'verdadeiro'])
         return df.sort_values(by=['Data', 'Odometro']).reset_index(drop=True)
     except Exception:
@@ -84,6 +84,8 @@ if 'veiculos_app' not in st.session_state:
     st.session_state.veiculos_app = carregar_veiculos_planilha()
 
 df = st.session_state.df_dados
+if not df.empty:
+    df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
 lista_veiculos = st.session_state.veiculos_app
 
 aba_novo, aba1, aba2, aba3, aba4 = st.tabs(["📝 Abastecer", "📊 Relatórios", "📅 Histórico", "🚗 Veículos", "🗑️ Apagar"])
