@@ -2,6 +2,7 @@ import streamlit as st
 from streamlit_gsheets import GSheetsConnection
 import pandas as pd
 from datetime import datetime
+import time
 
 st.set_page_config(page_title="Controle de Combustível Pro", page_icon="⛽", layout="wide")
 st.title("⛽ Controle de Combustível")
@@ -9,7 +10,7 @@ st.title("⛽ Controle de Combustível")
 conn = st.connection("gsheets", type=GSheetsConnection)
 COLS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Custo_Total", "Tanque_Cheio", "KM_Rodado", "Consumo_KML"]
 
-def carregar_dados():
+def carregar_dados_planilha():
     try:
         df = conn.read(worksheet="Abastecimentos", ttl=0)
         if df.empty or len(df.columns) == 0:
@@ -29,7 +30,7 @@ def carregar_dados():
     except Exception:
         return pd.DataFrame(columns=COLS)
 
-def carregar_veiculos():
+def carregar_veiculos_planilha():
     try:
         df_v = conn.read(worksheet="Veiculos", ttl=0)
         if not df_v.empty and 'Nome' in df_v.columns:
@@ -43,24 +44,34 @@ def salvar_dados(df_salvar):
         df_exp = df_salvar.copy()
         df_exp['Data'] = df_exp['Data'].astype(str)
         conn.update(worksheet="Abastecimentos", data=df_exp)
+        st.session_state.df_dados = df_salvar.copy()
         st.cache_data.clear()
         return True
     except Exception as e:
-        st.error(f"Erro ao salvar dados: {e}")
+        st.error(f"Erro ao salvar dados na planilha: {e}")
         return False
 
-def salvar_veiculos(lista_veiculos):
+def salvar_veiculos(lista_v):
     try:
-        df_v = pd.DataFrame({"Nome": lista_veiculos}) if lista_veiculos else pd.DataFrame(columns=["Nome"])
+        df_v = pd.DataFrame({"Nome": lista_v}) if lista_v else pd.DataFrame(columns=["Nome"])
         conn.update(worksheet="Veiculos", data=df_v)
+        st.session_state.veiculos_app = list(lista_v)
         st.cache_data.clear()
+        time.sleep(1)
         return True
     except Exception as e:
-        st.error(f"Erro ao salvar veículos: {e}")
+        st.error(f"Erro ao salvar veículos na planilha: {e}")
         return False
 
-df = carregar_dados()
-lista_veiculos = carregar_veiculos()
+if 'df_dados' not in st.session_state:
+    st.session_state.df_dados = carregar_dados_planilha()
+
+if 'veiculos_app' not in st.session_state:
+    st.session_state.veiculos_app = carregar_veiculos_planilha()
+
+df = st.session_state.df_dados
+lista_veiculos = st.session_state.veiculos_app
+
 aba_novo, aba1, aba2, aba3, aba4 = st.tabs(["📝 Abastecer", "📊 Relatórios", "📅 Histórico", "🚗 Veículos", "🗑️ Apagar"])
 
 with aba_novo:
@@ -101,11 +112,11 @@ with aba_novo:
                             km_trecho = odometro - df_c.loc[idx_ult, 'Odometro']
                             if litros_tot > 0 and km_trecho > 0:
                                 consumo = km_trecho / litros_tot
-                novo = pd.DataFrame([{"Data": str(data), "Carro": carro_sel, "Combustivel": comb, "Odometro": odometro, "Litros": round(litros_calc, 2), "Preco_Litro": round(preco_litro, 2), "Custo_Total": round(custo, 2), "Tanque_Cheio": tanque_cheio, "KM_Rodado": km_rodado, "Consumo_KML": round(consumo, 2)}])
-                if salvar_dados(pd.concat([df, novo], ignore_index=True)):
+                novo = pd.DataFrame([{"Data": pd.to_datetime(str(data)), "Carro": carro_sel, "Combustivel": comb, "Odometro": odometro, "Litros": round(litros_calc, 2), "Preco_Litro": round(preco_litro, 2), "Custo_Total": round(custo, 2), "Tanque_Cheio": tanque_cheio, "KM_Rodado": km_rodado, "Consumo_KML": round(consumo, 2)}])
+                df_novo = pd.concat([df, novo], ignore_index=True).sort_values(by=['Data', 'Odometro']).reset_index(drop=True)
+                if salvar_dados(df_novo):
                     st.success(f"✅ Abastecimento do **{carro_sel}** salvo!")
                     st.rerun()
-
 with aba1:
     st.subheader("📊 Painel de Desempenho")
     if not lista_veiculos:
@@ -174,8 +185,8 @@ with aba3:
         elif nl in lista_veiculos:
             st.error("Este veículo já está na lista!")
         else:
-            lista_veiculos.append(nl)
-            if salvar_veiculos(lista_veiculos):
+            nova_lista = lista_veiculos + [nl]
+            if salvar_veiculos(nova_lista):
                 st.success(f"✅ Veículo '{nl}' adicionado!")
                 st.rerun()
 
@@ -193,20 +204,20 @@ with aba3:
                 elif nn != v_edit and nn in lista_veiculos:
                     st.error("Já existe outro veículo com esse nome!")
                 else:
-                    idx = lista_veiculos.index(v_edit)
-                    lista_veiculos[idx] = nn
-                    if salvar_veiculos(lista_veiculos):
+                    nova_lista = [nn if x == v_edit else x for x in lista_veiculos]
+                    if salvar_veiculos(nova_lista):
                         if not df.empty and v_edit in df['Carro'].values:
-                            df['Carro'] = df['Carro'].replace(v_edit, nn)
-                            salvar_dados(df)
+                            df_ed = df.copy()
+                            df_ed['Carro'] = df_ed['Carro'].replace(v_edit, nn)
+                            salvar_dados(df_ed)
                         st.success(f"✅ Renomeado para '{nn}'!")
                         st.rerun()
         with col_rm:
             st.markdown("#### 🗑️ Excluir Veículo")
             v_rem = st.selectbox("Escolha o veículo para remover:", lista_veiculos, key="sel_rem_v")
             if st.button("🗑️ Remover da Lista", use_container_width=True, key="btn_rem_v"):
-                lista_veiculos.remove(v_rem)
-                if salvar_veiculos(lista_veiculos):
+                nova_lista = [x for x in lista_veiculos if x != v_rem]
+                if salvar_veiculos(nova_lista):
                     st.success(f"Veículo '{v_rem}' removido!")
                     st.rerun()
         st.info("📋 **Veículos cadastrados:** " + ", ".join(lista_veiculos))
