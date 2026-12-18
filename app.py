@@ -105,7 +105,11 @@ with aba_novo:
                 if salvar_dados(pd.concat([df, novo], ignore_index=True)):
                     st.success(f"✅ Abastecimento do **{carro_sel}** salvo!")
                     st.rerun()
+Use o código com cuidado.
 
+Parte 2 (Cole logo abaixo da Parte 1):
+
+python
 with aba1:
     st.subheader("📊 Painel de Desempenho")
     if not lista_veiculos:
@@ -194,34 +198,36 @@ with aba3:
                     st.error("Já existe outro veículo com esse nome!")
                 else:
                     idx = lista_veiculos.index(v_edit)
-                    lista_veiculos[idx] = nnif salvar_veiculos(lista_veiculos):
-if not df.empty and v_edit in df['Carro'].values:
-df['Carro'] = df['Carro'].replace(v_edit, nn)
-salvar_dados(df)
-st.success(f"✅ Renomeado para '{nn}'!")
-st.rerun()
-with col_rm:
-st.markdown("#### 🗑️ Excluir Veículo")
-v_rem = st.selectbox("Escolha o veículo para remover:", lista_veiculos, key="sel_rem_v")
-if st.button("🗑️ Remover da Lista", use_container_width=True, key="btn_rem_v"):
-lista_veiculos.remove(v_rem)
-if salvar_veiculos(lista_veiculos):
-st.success(f"Veículo '{v_rem}' removido!")
-st.rerun()
-st.info("📋 Veículos cadastrados: " + ", ".join(lista_veiculos))
-else:
-st.info("Nenhum veículo cadastrado ainda. Use o campo acima para adicionar.")
+                    lista_veiculos[idx] = nn
+                    if salvar_veiculos(lista_veiculos):
+                        if not df.empty and v_edit in df['Carro'].values:
+                            df['Carro'] = df['Carro'].replace(v_edit, nn)
+                            salvar_dados(df)
+                        st.success(f"✅ Renomeado para '{nn}'!")
+                        st.rerun()
+        with col_rm:
+            st.markdown("#### 🗑️ Excluir Veículo")
+            v_rem = st.selectbox("Escolha o veículo para remover:", lista_veiculos, key="sel_rem_v")
+            if st.button("🗑️ Remover da Lista", use_container_width=True, key="btn_rem_v"):
+                lista_veiculos.remove(v_rem)
+                if salvar_veiculos(lista_veiculos):
+                    st.success(f"Veículo '{v_rem}' removido!")
+                    st.rerun()
+        st.info("📋 **Veículos cadastrados:** " + ", ".join(lista_veiculos))
+    else:
+        st.info("Nenhum veículo cadastrado ainda. Use o campo acima para adicionar.")
+
 with aba4:
-st.subheader("🗑️ Apagar Registro Específico")
-if not df.empty:
-df_del = df.copy()
-df_del['Data'] = df_del['Data'].dt.strftime('%d/%m/%Y')
-opcoes = [f"ID {i} | {r['Carro']} - {r['Data']} - {r['Odometro']}km - R$ {r['Custo_Total']:.2f}" for i, r in df_del.iterrows()]
-reg_del = st.selectbox("Selecione o registro:", opcoes)
-if st.button("Apagar Registro Selecionado", type="primary"):
-idx_del = int(reg_del.split(" ")[1])
-if salvar_dados(df.drop(idx_del).reset_index(drop=True)):
-st.success("Registro apagado!")
-st.rerun()
-else:
-st.info("Nenhum registro para apagar.")
+    st.subheader("🗑️ Apagar Registro Específico")
+    if not df.empty:
+        df_del = df.copy()
+        df_del['Data'] = df_del['Data'].dt.strftime('%d/%m/%Y')
+        opcoes = [f"ID {i} | {r['Carro']} - {r['Data']} - {r['Odometro']}km - R$ {r['Custo_Total']:.2f}" for i, r in df_del.iterrows()]
+        reg_del = st.selectbox("Selecione o registro:", opcoes)
+        if st.button("Apagar Registro Selecionado", type="primary"):
+            idx_del = int(reg_del.split(" ")[1])
+            if salvar_dados(df.drop(idx_del).reset_index(drop=True)):
+                st.success("Registro apagado!")
+                st.rerun()
+    else:
+        st.info("Nenhum registro para apagar.")
