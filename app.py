@@ -29,9 +29,9 @@ def carregar_dados_planilha():
         if not registros:
         return pd.DataFrame(columns=COLS)
         df = pd.DataFrame(registros)
-        for col in COLS:
-        if col not in df.columns:
-        df[col] = 0
+                for col in COLS:
+            if col not in df.columns:
+                df[col] = 0
         df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
         df = df.dropna(subset=['Data'])
         for c in ['Odometro', 'KM_Rodado']:
@@ -39,6 +39,7 @@ def carregar_dados_planilha():
         for c in ['Litros', 'Preco_Litro', 'Custo_Total', 'Consumo_KML']:
             df[c] = pd.to_numeric(df[c].astype(str).str.replace(',', '.', regex=False), errors='coerce').fillna(0.0)
         df['Tanque_Cheio'] = df['Tanque_Cheio'].apply(lambda x: str(x).lower() in ['true', '1', 'sim', 'verdadeiro'])
+
         return df.sort_values(by=['Data', 'Odometro']).reset_index(drop=True)
     except Exception:
         return pd.DataFrame(columns=COLS)
