@@ -1,24 +1,34 @@
 import streamlit as st
-from streamlit_gsheets import GSheetsConnection
+import gspread
+from google.oauth2.service_account import Credentials
 import pandas as pd
 from datetime import datetime
-import time
 
 st.set_page_config(page_title="Controle de Combustível Pro", page_icon="⛽", layout="wide")
 st.title("⛽ Controle de Combustível")
 
-conn = st.connection("gsheets", type=GSheetsConnection)
+@st.cache_resource
+def conectar_planilha():
+    creds_dict = dict(st.secrets["connections"]["gsheets"])
+    url = creds_dict.pop("spreadsheet")
+    scopes = ["https://googleapis.com", "https://googleapis.com"]
+    creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
+    gc = gspread.authorize(creds)
+    return gc.open_by_url(url)
+
+planilha = conectar_planilha()
 COLS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Custo_Total", "Tanque_Cheio", "KM_Rodado", "Consumo_KML"]
 
 def carregar_dados_planilha():
     try:
-        df = conn.read(worksheet="Abastecimentos", ttl=0)
-        if df.empty or len(df.columns) == 0:
+        aba = planilha.worksheet("Abastecimentos")
+        registros = aba.get_all_records()
+        if not registros:
             return pd.DataFrame(columns=COLS)
+        df = pd.DataFrame(registros)
         for col in COLS:
             if col not in df.columns:
                 df[col] = 0
-        df = df.dropna(subset=['Data', 'Carro'])
         df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
         df = df.dropna(subset=['Data'])
         for c in ['Odometro', 'KM_Rodado']:
@@ -32,35 +42,36 @@ def carregar_dados_planilha():
 
 def carregar_veiculos_planilha():
     try:
-        df_v = conn.read(worksheet="Veiculos", ttl=0)
-        if not df_v.empty and 'Nome' in df_v.columns:
-            return [x.strip() for x in df_v['Nome'].dropna().astype(str).tolist() if x.strip()]
+        aba = planilha.worksheet("Veiculos")
+        valores = aba.col_values(1)
+        return [v.strip() for v in valores[1:] if v.strip()]
     except Exception:
-        pass
-    return []
+        return []
 
 def salvar_dados(df_salvar):
     try:
+        aba = planilha.worksheet("Abastecimentos")
+        aba.clear()
         df_exp = df_salvar.copy()
-        df_exp['Data'] = df_exp['Data'].astype(str)
-        conn.update(worksheet="Abastecimentos", data=df_exp)
+        df_exp['Data'] = df_exp['Data'].dt.strftime('%Y-%m-%d')
+        linhas = [COLS] + df_exp[COLS].values.tolist()
+        aba.update(values=linhas, range_name="A1")
         st.session_state.df_dados = df_salvar.copy()
-        st.cache_data.clear()
         return True
     except Exception as e:
-        st.error(f"Erro ao salvar dados na planilha: {e}")
+        st.error(f"Erro ao salvar abastecimento: {repr(e)}")
         return False
 
 def salvar_veiculos(lista_v):
     try:
-        df_v = pd.DataFrame({"Nome": lista_v}) if lista_v else pd.DataFrame(columns=["Nome"])
-        conn.update(worksheet="Veiculos", data=df_v)
+        aba = planilha.worksheet("Veiculos")
+        aba.clear()
+        linhas = [["Nome"]] + [[v] for v in lista_v]
+        aba.update(values=linhas, range_name="A1")
         st.session_state.veiculos_app = list(lista_v)
-        st.cache_data.clear()
-        time.sleep(1)
         return True
     except Exception as e:
-        st.error(f"Erro ao salvar veículos na planilha: {e}")
+        st.error(f"Erro ao salvar veículos: {repr(e)}")
         return False
 
 if 'df_dados' not in st.session_state:
