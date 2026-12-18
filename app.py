@@ -54,10 +54,10 @@ def carregar_veiculos_planilha():
 def salvar_dados(df_salvar):
     try:
         aba = planilha.worksheet("Abastecimentos")
-        aba.clear()
         df_exp = df_salvar.copy()
-        df_exp['Data'] = df_exp['Data'].dt.strftime('%Y-%m-%d')
+        df_exp['Data'] = pd.to_datetime(df_exp['Data']).dt.strftime('%Y-%m-%d')
         linhas = [COLS] + df_exp[COLS].values.tolist()
+        aba.clear()
         aba.update(values=linhas, range_name="A1")
         st.session_state.df_dados = df_salvar.copy()
         return True
