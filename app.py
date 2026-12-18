@@ -25,7 +25,7 @@ COLS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Cu
 def carregar_dados_planilha():
     try:
         aba = planilha.worksheet("Abastecimentos")
-        registros = aba.get_all_records()
+        registros = aba.get_all_records(numericise_ignore=["all"])
         if not registros:
             return pd.DataFrame(columns=COLS)
         df = pd.DataFrame(registros)
