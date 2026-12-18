@@ -24,7 +24,7 @@ COLS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Cu
 
 def carregar_dados_planilha():
     try:
-              aba = planilha.worksheet("Abastecimentos")
+        aba = planilha.worksheet("Abastecimentos")
         valores = aba.get_all_values(value_render_option="UNFORMATTED_VALUE")
         if len(valores) <= 1:
             return pd.DataFrame(columns=COLS)
