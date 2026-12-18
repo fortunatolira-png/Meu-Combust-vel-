@@ -27,11 +27,11 @@ def carregar_dados_planilha():
         aba = planilha.worksheet("Abastecimentos")
         registros = aba.get_all_records()
         if not registros:
-            return pd.DataFrame(columns=COLS)
+        return pd.DataFrame(columns=COLS)
         df = pd.DataFrame(registros)
-               for col in COLS:
-            if col not in df.columns:
-                df[col] = 0
+        for col in COLS:
+        if col not in df.columns:
+        df[col] = 0
         df['Data'] = pd.to_datetime(df['Data'], errors='coerce')
         df = df.dropna(subset=['Data'])
         for c in ['Odometro', 'KM_Rodado']:
