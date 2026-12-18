@@ -24,11 +24,12 @@ COLS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Cu
 
 def carregar_dados_planilha():
     try:
-        aba = planilha.worksheet("Abastecimentos")
-        registros = aba.get_all_records(numericise_ignore=["all"])
-        if not registros:
+              aba = planilha.worksheet("Abastecimentos")
+        valores = aba.get_all_values(value_render_option="UNFORMATTED_VALUE")
+        if len(valores) <= 1:
             return pd.DataFrame(columns=COLS)
-        df = pd.DataFrame(registros)
+        colunas_limpas = [str(c).strip().replace(" ", "_") for c in valores[0]]
+        df = pd.DataFrame(valores[1:], columns=colunas_limpas)
         for col in COLS:
             if col not in df.columns:
                 df[col] = 0
