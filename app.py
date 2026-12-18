@@ -7,14 +7,19 @@ from datetime import datetime
 st.set_page_config(page_title="Controle de Combustível Pro", page_icon="⛽", layout="wide")
 st.title("⛽ Controle de Combustível")
 
+PLANILHA_ID = "1LbOu-IQ2tWwfc3uMdgyPhSLkPw8MpHUM18CNV0suh6M"
+
 @st.cache_resource
 def conectar_planilha():
     creds_dict = dict(st.secrets["connections"]["gsheets"])
-    url = creds_dict.pop("spreadsheet")
-    scopes = ["https://googleapis.com", "https://googleapis.com"]
+    creds_dict.pop("spreadsheet", None)
+    scopes = [
+        "https://googleapis.com",
+        "https://googleapis.com"
+    ]
     creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
     gc = gspread.authorize(creds)
-    return gc.open_by_url(url)
+    return gc.open_by_key(PLANILHA_ID)
 
 planilha = conectar_planilha()
 COLS = ["Data", "Carro", "Combustivel", "Odometro", "Litros", "Preco_Litro", "Custo_Total", "Tanque_Cheio", "KM_Rodado", "Consumo_KML"]
